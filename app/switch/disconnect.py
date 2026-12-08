@@ -5,6 +5,7 @@ from app.core import Fault, dump, lookup
 from app.switch.connections import abandon_waiting, end_connection, get_connection, get_participant
 from app.switch.consult_audio import close_private_leg, get_private_leg, live_private_leg
 from app.switch.events import append_switch_event
+from app.switch.interrupt import note_line_ended, note_waiting_ended
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS exits (
@@ -41,7 +42,7 @@ def _caller_exit(db, line, shift, call, registered):
     if line is None:
         abandon_waiting(db, shift, call, registered)
         return 'waiting_ended', append_switch_event(db, shift, call, 'waiting_exit'), None
-    if line.state == 'live':
+    if line.state in ('live', 'paused'):
         return _end_line(db, line)
     return 'no_change', None, None
 
@@ -93,6 +94,10 @@ def exit_participant(db, action, shift, call, registered, role, caller=None, ten
         effect, seq, closed = _host_exit(db, line, shift, call, tenure)
     else:
         effect, seq, closed = _consult_exit(db, shift, call, tenure, consult)
+    if effect == 'call_ended':
+        note_line_ended(db, call)
+    elif effect == 'waiting_ended':
+        note_waiting_ended(db, call)
     outcome = ExitOutcome(action, call, effect, seq, line.answer_seq if line else None, closed)
     db.execute('INSERT INTO exits VALUES (?, ?, ?)', (action, params, dump(asdict(outcome))))
     return outcome

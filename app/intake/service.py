@@ -2,7 +2,7 @@ from dataclasses import asdict
 from threading import RLock
 
 from app.core import Fault, JsonHandler, Unavailable, database, http_server, initialize, post
-from app.desk import acceptance, consult, receipts, recovery, transfer
+from app.desk import acceptance, consult, interrupt as interrupts, receipts, recovery, transfer
 from app.intake import calls, dispatch, queue, shift as shifts
 from app.review import closeout, reports
 from app.roster import duty, relief, seats
@@ -22,13 +22,15 @@ class SwitchClient:
 
 def initialize_hotline(path):
     initialize(path, shifts.SCHEMA, calls.SCHEMA, queue.SCHEMA, seats.SCHEMA, relief.SCHEMA,
-               dispatch.SCHEMA, consult.SCHEMA, transfer.SCHEMA, receipts.SCHEMA, reports.SCHEMA)
+               dispatch.SCHEMA, consult.SCHEMA, transfer.SCHEMA, receipts.SCHEMA, reports.SCHEMA,
+               interrupts.SCHEMA)
 
 
 class HotlineRoutes:
-    def __init__(self, path, switch):
+    def __init__(self, path, switch, interrupt_policy='offer'):
         self.path = path
         self.switch = switch
+        self.interrupt_policy = interrupt_policy
         self.admission = RLock()
 
     def _dispatch(self, shift):
@@ -152,9 +154,36 @@ class HotlineRoutes:
                     dispatch.drop_dispatch_attempt(db, call)
                 if result['closed_consult'] is not None:
                     record_consultation(db, result['closed_consult'], 'withdrawn')
-            if result['effect'] in ('waiting_ended', 'call_ended', 'consult_ended'):
+            try:
+                newly_connected = interrupts.sync_call_tickets(self.path, self.switch, call)
+            except Unavailable:
+                newly_connected = False
+            if newly_connected or result['effect'] in ('waiting_ended', 'call_ended', 'consult_ended'):
                 self._dispatch(record.shift)
             return result
+
+    def interrupt(self, action: str, request: str, original: str | None = None,
+                  waiting: str | None = None, tenure: int | None = None, policy: str | None = None):
+        if action == 'offer':
+            if original is None or waiting is None or tenure is None:
+                raise Fault('invalid_interrupt_arguments', 400)
+            with self.admission:
+                return interrupts.offer_interrupt(self.path, self.switch, self.interrupt_policy,
+                                                  request, original, waiting, tenure, policy)
+        if action in ('connect', 'inspect'):
+            if original is not None or waiting is not None or tenure is not None or policy is not None:
+                raise Fault('invalid_interrupt_arguments', 400)
+            with self.admission:
+                if action == 'connect':
+                    result, shift = interrupts.connect_interrupt(self.path, self.switch, request)
+                    self._dispatch(shift)
+                else:
+                    result, shift, newly_connected = interrupts.inspect_interrupt(
+                        self.path, self.switch, request)
+                    if newly_connected:
+                        self._dispatch(shift)
+            return result
+        raise Fault('invalid_interrupt_arguments', 400)
 
     def events(self, shift: str):
         with database(self.path) as db:
@@ -175,10 +204,12 @@ read_consultation = consult.get_consultation
 record_consultation = consult.record_consultation_state
 
 
-def serve_hotline(path, switch_url, port=0):
+def serve_hotline(path, switch_url, port=0, interrupt_policy='offer'):
+    if interrupt_policy not in interrupts.POLICIES:
+        raise ValueError(f'unknown interrupt policy: {interrupt_policy}')
     initialize_hotline(path)
-    api = HotlineRoutes(path, SwitchClient(switch_url))
+    api = HotlineRoutes(path, SwitchClient(switch_url), interrupt_policy)
     names = ('clock', 'open', 'duty', 'duty_state', 'relief', 'incoming', 'waiting', 'call_state',
              'consult', 'consult_state', 'decision', 'transfer', 'receipt', 'reconcile', 'exit',
-             'events', 'close_shift', 'report')
+             'events', 'close_shift', 'report', 'interrupt')
     return http_server(port, HotlineHandler, {f'/{name}': getattr(api, name) for name in names})

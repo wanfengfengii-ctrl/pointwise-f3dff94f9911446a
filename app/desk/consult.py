@@ -53,6 +53,9 @@ def start_consultation(path, switch, call, consult, target):
             record = read_record(Consultation, old)
         else:
             admitted = get_call(db, call)
+            hold = switch('interrupt_call', call=call)
+            if hold is not None and hold['state'] == 'connected' and hold['resume_seq'] is None:
+                raise Fault('interrupt_hold')
             line = switch('connection', call=call)
             if line is None or line['state'] != 'live':
                 raise Fault('no_original_line')

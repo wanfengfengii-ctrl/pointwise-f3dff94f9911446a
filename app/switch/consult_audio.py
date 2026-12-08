@@ -52,6 +52,9 @@ def open_private_leg(db, consult, shift, call, source, target, phone):
         raise Fault('target_busy')
     if live_private_leg(db, call) is not None:
         raise Fault('consult_in_progress')
+    if lookup(db, "SELECT request FROM interrupt_legs WHERE (original = ? OR waiting = ?) "
+              "AND state = 'connected' AND resume_seq IS NULL LIMIT 1", call, call) is not None:
+        raise Fault('interrupt_hold')
     db.execute('INSERT INTO private_legs VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
                (consult, shift, call, source, target, phone, 'offered'))
     return get_private_leg(db, consult)

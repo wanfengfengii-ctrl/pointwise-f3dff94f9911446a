@@ -78,6 +78,7 @@ def main():
     serve.add_argument('--directory', type=Path, required=True)
     serve.add_argument('--hotline-port', type=int, default=8080)
     serve.add_argument('--switch-port', type=int, default=8081)
+    serve.add_argument('--interrupt-policy', choices=('offer', 'connect'), default='offer')
     args = parser.parse_args()
     if args.command == 'demo':
         if args.directory is None:
@@ -88,7 +89,8 @@ def main():
         return
     args.directory.mkdir(parents=True, exist_ok=True)
     with running(serve_switch(args.directory / 'switch.sqlite3', args.switch_port)) as switch:
-        with serve_hotline(args.directory / 'hotline.sqlite3', switch, args.hotline_port) as hotline:
+        with serve_hotline(args.directory / 'hotline.sqlite3', switch, args.hotline_port,
+                           args.interrupt_policy) as hotline:
             print(origin(hotline), flush=True)
             try:
                 hotline.serve_forever()

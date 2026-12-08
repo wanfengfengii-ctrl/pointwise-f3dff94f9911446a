@@ -18,6 +18,12 @@ class Unavailable(Exception):
     pass
 
 
+class Accepted(Exception):
+    def __init__(self, payload):
+        super().__init__('accepted')
+        self.payload = payload
+
+
 def dump(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 
@@ -127,6 +133,8 @@ class JsonHandler(BaseHTTPRequestHandler):
             result = endpoint(**payload)
         except Fault as error:
             self.send_body(error.status, {'error': error.code})
+        except Accepted as accepted:
+            self.send_body(202, accepted.payload)
         except Unavailable:
             self.send_body(503, {'error': 'switch_unavailable'})
         else:

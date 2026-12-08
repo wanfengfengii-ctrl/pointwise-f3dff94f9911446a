@@ -63,6 +63,11 @@ def get_seat_occupancy(db, phone):
     return None
 
 
+def is_reserved(db, call):
+    return lookup(db, "SELECT request FROM interrupt_legs WHERE waiting = ? AND state = 'offered' "
+                  "AND policy = 'offer' LIMIT 1", call) is not None
+
+
 def answer_call(db, attempt, shift, call, caller, tenure, phone):
     params = dump([shift, call, caller, tenure, phone])
     old = lookup(db, 'SELECT * FROM answers WHERE attempt = ?', attempt)
@@ -74,9 +79,9 @@ def answer_call(db, attempt, shift, call, caller, tenure, phone):
     if current is not None:
         if (current.shift, current.caller) != (shift, caller):
             raise Fault('wrong_call_identity')
-        status = 'answered' if current.state == 'live' else 'ended'
+        status = 'answered' if current.state in ('live', 'paused') else 'ended'
         outcome = {'call': call, 'status': status, 'seq': current.answer_seq}
-    elif get_seat_occupancy(db, phone) is not None:
+    elif get_seat_occupancy(db, phone) is not None or is_reserved(db, call):
         outcome = {'call': call, 'status': 'busy', 'seq': None}
     else:
         seq = append_switch_event(db, shift, call, 'answer', target=tenure)

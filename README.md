@@ -38,8 +38,11 @@ python3 -B -m app serve --directory state --hotline-port 8080 --switch-port 8081
 | `/events` | `shift` | 按实际交换事件序读取 |
 | `/close_shift` | `shift, request` | 固定班报。未结清可用同号重办 |
 | `/report` | `report` | 固定报告及逐段出处 |
+| `/interrupt` | `action` 及字段见 INTERRUPT_API.md | 同席插接的登记、实接或查单 |
 
 `/duty` 的 `on` 另传 `host, phone`，`away`、`back`、`off` 另传 `tenure`，`handover` 另传 `tenure, host`，在原话机产生新任次。开班后按席号查找在岗空席。暂停期间保留既有线路。正式线或私线仍占话机时不可交班。归席、实际释放话机和新来电都会触发补派。
+
+同席插接的办理字段见 INTERRUPT_API.md。`serve` 可用 `--interrupt-policy connect` 改全台保留口径（默认 `offer`）。
 
 `/exit` 以 `role=caller` 配 `caller` 结束该来电或放弃等待，以 `role=host` 配 `tenure` 退出正式参与，以 `role=consult` 配 `tenure, consult` 退出私线。已完成交接的原主持席可退出自身参与，接手席继续接听。真实来电人随后仍可挂断。原动作同参重领保持影响和事件序，异参冲突。
 

@@ -22,6 +22,7 @@ def _interval(start, end):
 
 def build_host_intervals(events):
     active = {}
+    paused = set()
     answered = set()
     used_consults = set()
     intervals = []
@@ -36,9 +37,27 @@ def build_host_intervals(events):
                 raise Fault('inconsistent_timeline')
             answered.add(event.call)
             active[event.call] = event
+        elif event.kind == 'pause':
+            start = active.pop(event.call, None)
+            if (start is None or start.shift != event.shift or event.source is None
+                    or event.target is not None or event.consult is not None):
+                raise Fault('inconsistent_timeline')
+            intervals.append(_interval(start, event))
+            paused.add(event.call)
+        elif event.kind == 'resume':
+            if (event.call in active or event.call not in paused or event.target is None
+                    or event.source is not None or event.consult is not None):
+                raise Fault('inconsistent_timeline')
+            paused.discard(event.call)
+            active[event.call] = event
         elif event.kind in ('handoff', 'end'):
             start = active.pop(event.call, None)
-            if start is None or start.shift != event.shift:
+            if start is None:
+                if event.kind == 'end' and event.call in paused:
+                    paused.discard(event.call)
+                    continue
+                raise Fault('inconsistent_timeline')
+            if start.shift != event.shift:
                 raise Fault('inconsistent_timeline')
             intervals.append(_interval(start, event))
             if event.kind == 'handoff':
@@ -50,6 +69,6 @@ def build_host_intervals(events):
                 raise Fault('inconsistent_timeline')
         elif event.kind not in ('waiting_exit', 'consult_exit', 'participation_exit'):
             raise Fault('inconsistent_timeline')
-    if active:
+    if active or paused:
         raise Fault('incomplete_timeline')
     return intervals
