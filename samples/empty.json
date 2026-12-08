@@ -1,0 +1,12 @@
+{
+  "shift": "silent",
+  "steps": [
+    {"op":"open","body":{"shift":"silent","at":0}},
+    {"op":"clock","body":{"at":1}},
+    {"op":"incoming","body":{"shift":"silent","call":"等待来电","caller":"听众","at":1}},
+    {"op":"exit","body":{"call":"等待来电","action":"leave","role":"caller","caller":"听众"}},
+    {"op":"clock","body":{"at":2}},
+    {"op":"close_shift","body":{"shift":"silent","request":"close-silent"}}
+  ],
+  "expected": {"totals":{"calls":0,"intervals":0,"seconds":0},"segments":[]}
+}

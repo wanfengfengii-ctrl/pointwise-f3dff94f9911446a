@@ -1,0 +1,36 @@
+{
+  "shift": "evening",
+  "steps": [
+    {"op":"open","body":{"shift":"evening","at":0}},
+    {"op":"duty","body":{"shift":"evening","seat":"S1","action":"on","host":"周芮","phone":"P1"},"save_tenure":"s1"},
+    {"op":"duty","body":{"shift":"evening","seat":"S2","action":"on","host":"陈立","phone":"P2"},"save_tenure":"s2"},
+    {"op":"duty","body":{"shift":"evening","seat":"S2","action":"away","tenure":"@s2"}},
+    {"op":"clock","body":{"at":2}},
+    {"op":"incoming","body":{"shift":"evening","call":"甲","caller":"听众甲","at":2}},
+    {"op":"clock","body":{"at":3}},
+    {"op":"duty","body":{"shift":"evening","seat":"S2","action":"back","tenure":"@s2"}},
+    {"op":"consult","body":{"call":"甲","consult":"C1","target":"@s2"}},
+    {"op":"clock","body":{"at":4}},
+    {"op":"incoming","body":{"shift":"evening","call":"乙","caller":"听众乙","at":4}},
+    {"op":"incoming","body":{"shift":"evening","call":"丙","caller":"听众丙","at":4}},
+    {"op":"incoming","body":{"shift":"evening","call":"乙","caller":"听众乙","at":4}},
+    {"op":"clock","body":{"at":5}},
+    {"op":"decision","body":{"consult":"C1","target":"@s2","decision":"accept"}},
+    {"op":"transfer","body":{"call":"甲","consult":"C1","request":"R1"}},
+    {"op":"clock","body":{"at":6}},
+    {"op":"close_shift","body":{"shift":"evening","request":"close-day"},"error":"unfinished_calls"},
+    {"op":"clock","body":{"at":7}},
+    {"op":"exit","body":{"call":"乙","action":"X2","role":"caller","caller":"听众乙"}},
+    {"op":"exit","body":{"call":"丙","action":"X3","role":"caller","caller":"听众丙"}},
+    {"op":"clock","body":{"at":9}},
+    {"op":"exit","body":{"call":"甲","action":"X1","role":"caller","caller":"听众甲"}},
+    {"op":"duty","body":{"shift":"evening","seat":"S1","action":"off","tenure":"@s1"}},
+    {"op":"duty","body":{"shift":"evening","seat":"S2","action":"handover","tenure":"@s2","host":"夜班主持"}},
+    {"op":"clock","body":{"at":10}},
+    {"op":"close_shift","body":{"shift":"evening","request":"close-day"}}
+  ],
+  "expected": {
+    "totals": {"calls":3,"intervals":4,"seconds":9},
+    "segments": [["甲",2,5,3],["乙",5,7,2],["丙",7,7,0],["甲",5,9,4]]
+  }
+}
